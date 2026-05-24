@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Municipal Corporation — Property Tax Collector Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1f2733; --muted:#6b7686; --line:#e3e7ee; --bg:#eef1f5;
+    --accent:#0b3d91; --accent-2:#1f6fe0;
+    --paid:#21a345; --unpaid:#c8202a; --partial:#e3b505;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  .wrap{display:grid;grid-template-columns:1.15fr .85fr;min-height:100vh}
+
+  /* ---------- LEFT: visual branding panel ---------- */
+  .visual{position:relative;overflow:hidden;color:#fff;padding:48px 56px;
+    background:radial-gradient(900px 500px at 20% -10%,#2a63c8 0%,transparent 60%),
+               linear-gradient(160deg,#0b3d91 0%,#082863 70%,#06204f 100%);
+    display:flex;flex-direction:column}
+  .v-brand{display:flex;align-items:center;gap:14px}
+  .seal{width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;
+    justify-content:center;font-size:13px;font-weight:800;color:#0b3d91;background:#fff;
+    box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  .v-brand .nm{font-size:15px;font-weight:700;letter-spacing:.01em}
+  .v-brand .nm small{display:block;font-size:11.5px;font-weight:500;color:#bcd0f5;margin-top:1px}
+
+  .v-hero{margin-top:54px;max-width:460px}
+  .v-hero .eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;color:#7fa8ee;text-transform:uppercase}
+  .v-hero h1{font-size:38px;font-weight:800;line-height:1.15;letter-spacing:-.02em;margin-top:12px}
+  .v-hero p{margin-top:14px;font-size:14.5px;line-height:1.65;color:#cdd9f2}
+
+  .stats{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+    border-radius:12px;padding:13px 16px;min-width:120px;backdrop-filter:blur(4px)}
+  .stat .n{font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .stat .l{font-size:11.5px;color:#b9c9ea;margin-top:2px}
+
+  .v-foot{margin-top:auto;font-size:11.5px;color:#8ea4cf;padding-top:30px}
+
+  /* decorative 3D skyline along the bottom */
+  .skyline{position:absolute;left:0;right:0;bottom:0;height:160px;display:flex;
+    align-items:flex-end;gap:6px;padding:0 28px;opacity:.5;pointer-events:none}
+  .skyline i{flex:1;border-radius:3px 3px 0 0;display:block}
+
+  /* ---------- RIGHT: login form ---------- */
+  .panel{display:flex;align-items:center;justify-content:center;padding:40px;background:#fff}
+  .card{width:100%;max-width:372px}
+  .role{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--accent-2);
+    background:#eaf1fd;border:1px solid #d3e2fb;border-radius:999px;padding:6px 12px}
+  .role::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--paid)}
+  .card h2{font-size:25px;font-weight:800;letter-spacing:-.02em;margin-top:18px}
+  .card .lead{font-size:13.5px;color:var(--muted);margin-top:6px}
+
+  form{margin-top:26px}
+  label{display:block;font-size:12.5px;font-weight:600;color:#33404f;margin:16px 0 6px}
+  .field{position:relative}
+  .field input{width:100%;border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;font:inherit;font-size:14px;background:#fbfcfe;transition:.15s}
+  .field input:focus{outline:none;border-color:var(--accent-2);background:#fff;
+    box-shadow:0 0 0 3px rgba(31,111,224,.13)}
+  .field .toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    border:0;background:none;cursor:pointer;font-size:11.5px;font-weight:700;
+    color:var(--accent-2);padding:4px 6px}
+
+  .row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:12.5px}
+  .row label{display:flex;align-items:center;gap:7px;margin:0;font-weight:500;color:#33404f;cursor:pointer}
+  .row a{color:var(--accent-2);text-decoration:none;font-weight:600}
+  .row a:hover{text-decoration:underline}
+
+  .btn{width:100%;margin-top:22px;padding:13px;border:0;border-radius:10px;
+    font:inherit;font-size:14.5px;font-weight:700;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#1f6fe0,#0b3d91);box-shadow:0 6px 16px rgba(11,61,145,.28);
+    transition:.15s}
+  .btn:hover{filter:brightness(1.06)} .btn:active{transform:translateY(1px)}
+
+  .err{display:none;margin-top:14px;font-size:12.5px;color:#b8341f;
+    background:#fdecea;border:1px solid #f5c6c0;border-radius:8px;padding:9px 12px}
+  .err.show{display:block}
+
+  .hint{margin-top:20px;font-size:11.5px;color:var(--muted);text-align:center;
+    border-top:1px solid var(--line);padding-top:16px}
+  .hint code{background:#f1f3f7;border-radius:4px;padding:1px 6px;font-size:11px;color:#33404f}
+
+  @media (max-width:880px){
+    .wrap{grid-template-columns:1fr}
+    .visual{display:none}
+    .panel{min-height:100vh}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LEFT — visual branding -->
+  <section class="visual">
+    <div class="v-brand">
+      <div class="seal">RMC</div>
+      <div class="nm">Municipal Corporation
+        <small>Property Tax Department</small></div>
+    </div>
+
+    <div class="v-hero">
+      <div class="eyebrow">3D GIS Collection Platform</div>
+      <h1>Property Tax Collection Dashboard</h1>
+      <p>Assess, track and collect municipal property tax on a live 3D city
+         model — ward by ward, building by building.</p>
+      <div class="stats">
+        <div class="stat"><div class="n">2,129</div><div class="l">Properties mapped</div></div>
+        <div class="stat"><div class="n">₹11.2L</div><div class="l">Tax under tracking</div></div>
+        <div class="stat"><div class="n">64.9%</div><div class="l">Collection rate</div></div>
+      </div>
+    </div>
+
+    <div class="v-foot">© 2026 Municipal Corporation · Authorised use only</div>
+    <div class="skyline" id="skyline"></div>
+  </section>
+
+  <!-- RIGHT — login form -->
+  <section class="panel">
+    <div class="card">
+      <span class="role">Property Tax Collector</span>
+      <h2>Sign in to your dashboard</h2>
+      <div class="lead">Enter your collector credentials to continue.</div>
+
+      <form id="login-form" autocomplete="on">
+        <label for="cid">Collector ID</label>
+        <div class="field">
+          <input id="cid" name="cid" type="text" placeholder="e.g. collector" autocomplete="username" required />
+        </div>
+
+        <label for="pwd">Password</label>
+        <div class="field">
+          <input id="pwd" name="pwd" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+          <button type="button" class="toggle" id="toggle-pwd">SHOW</button>
+        </div>
+
+        <div class="row">
+          <label><input type="checkbox" id="remember" /> Keep me signed in</label>
+          <a href="javascript:void(0)" onclick="alert('Please contact your ward office to reset your password.')">Forgot password?</a>
+        </div>
+
+        <button class="btn" type="submit">Sign In</button>
+        <div class="err" id="err">Invalid collector ID or password. Please try again.</div>
+      </form>
+
+      <div class="hint">
+        Demo login — ID <code>collector</code> · Password <code>rmc@2026</code>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+// Decorative skyline — green/amber/red bars echoing the tax-status colours.
+(function(){
+  const cols=["#21a345","#21a345","#21a345","#e3b505","#c8202a","#21a345"];
+  let html="";
+  for(let i=0;i<26;i++){
+    const h=30+Math.round(Math.abs(Math.sin(i*1.7))*120);
+    html+=`<i style="height:${h}px;background:${cols[i%cols.length]}"></i>`;
+  }
+  document.getElementById("skyline").innerHTML=html;
+})();
+
+// Show / hide password
+document.getElementById("toggle-pwd").onclick=function(){
+  const p=document.getElementById("pwd");
+  const show=p.type==="password";
+  p.type=show?"text":"password";
+  this.textContent=show?"HIDE":"SHOW";
+};
+
+// Demo credentials (client-side gate for the POC).
+const DEMO={ id:"collector", pwd:"rmc@2026", name:"Field Collector" };
+
+document.getElementById("login-form").addEventListener("submit", function(e){
+  e.preventDefault();
+  const id=document.getElementById("cid").value.trim();
+  const pwd=document.getElementById("pwd").value;
+  const err=document.getElementById("err");
+  if(id.toLowerCase()===DEMO.id && pwd===DEMO.pwd){
+    const session={ id:DEMO.id, name:DEMO.name, role:"Property Tax Collector",
+                     at:Date.now() };
+    const store=document.getElementById("remember").checked?localStorage:sessionStorage;
+    store.setItem("rmc_auth", JSON.stringify(session));
+    location.href="/dashboard";
+  } else {
+    err.classList.add("show");
+  }
+});
+
+// Already signed in? Skip straight to the dashboard.
+if(localStorage.getItem("rmc_auth") || sessionStorage.getItem("rmc_auth")){
+  location.href="/dashboard";
+}
+</script>
+</body>
+</html>

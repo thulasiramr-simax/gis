@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Municipal Corporation Property Tax Dashboard — 3D GIS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root{
+    --ink:#0f1729; --ink-2:#33405a; --muted:#6b7689; --muted-2:#8a93a8;
+    --line:#e1e6ef; --line-2:#eef1f6; --bg:#f4f6fa; --bg-2:#fafbfd;
+    --card:#ffffff; --paid:#1f9e48; --unpaid:#c8202a; --partial:#d6a30c;
+    --na:#9aa3b2; --accent:#0a2e6e; --accent-2:#1f6fe0; --accent-3:#0b3d91;
+    --paid-soft:#e6f5ec; --unpaid-soft:#fcecec; --partial-soft:#fbf4d8;
+    --shadow-sm:0 1px 2px rgba(15,23,41,.04),0 1px 3px rgba(15,23,41,.06);
+    --shadow-md:0 4px 12px rgba(15,23,41,.06),0 2px 4px rgba(15,23,41,.04);
+    --shadow-lg:0 14px 40px rgba(15,23,41,.18);
+    --radius:10px; --radius-lg:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-feature-settings:"cv02","cv03","cv04","cv11"}
+  .app{display:grid;grid-template-rows:64px 1fr 30px;height:100vh;min-height:0}
+
+  header{display:flex;align-items:center;justify-content:space-between;
+    background:#fff;border-bottom:1px solid var(--line);padding:0 22px;box-shadow:var(--shadow-sm);
+    position:relative;z-index:25}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
+    background:linear-gradient(90deg,#0a2e6e 0%,#1f6fe0 38%,#1f9e48 100%);opacity:.85}
+  header h1{font-size:17px;font-weight:800;letter-spacing:-.015em;line-height:1.15;color:var(--ink)}
+  .brand{display:flex;align-items:center;gap:13px}
+  .seal{width:42px;height:42px;border-radius:11px;flex:none;display:flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:800;color:#fff;letter-spacing:.04em;
+    background:linear-gradient(135deg,#1f6fe0 0%,#0a2e6e 100%);
+    box-shadow:0 4px 12px rgba(10,46,110,.32),inset 0 1px 0 rgba(255,255,255,.18);
+    position:relative}
+  .seal::after{content:"";position:absolute;inset:3px;border-radius:8px;border:1px solid rgba(255,255,255,.22);pointer-events:none}
+  .brand-txt .sub{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px;
+    text-transform:uppercase;letter-spacing:.07em}
+  .head-divider{width:1px;height:34px;background:var(--line);margin:0 4px}
+  .head-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+    color:#1f6fe0;background:#eef4ff;border:1px solid #d8e4ff;padding:5px 10px;border-radius:999px;
+    text-transform:uppercase;letter-spacing:.05em}
+  .head-pill .dot{width:6px;height:6px;border-radius:50%;background:#1f9e48;
+    box-shadow:0 0 0 3px rgba(31,158,72,.18);animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(31,158,72,.30)}50%{box-shadow:0 0 0 5px rgba(31,158,72,0)}}
+  .user-chip{display:flex;align-items:center;gap:10px;padding:5px 8px 5px 6px;
+    border:1px solid var(--line);border-radius:999px;background:#fff;transition:border-color .15s,box-shadow .15s}
+  .user-chip:hover{border-color:#cdd6e3;box-shadow:var(--shadow-sm)}
+  .user-chip .avatar{width:32px;height:32px;border-radius:50%;flex:none;display:flex;
+    align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,#21a345 0%,#147a30 100%);
+    box-shadow:0 2px 5px rgba(20,122,48,.32),inset 0 1px 0 rgba(255,255,255,.2)}
+  .user-meta .u-name{font-size:12.5px;font-weight:700;line-height:1.1;color:var(--ink)}
+  .user-meta .u-role{font-size:10.5px;color:var(--muted);margin-top:1px;letter-spacing:.02em}
+  .logout-btn{font:inherit;font-size:11.5px;font-weight:600;color:var(--unpaid);
+    background:#fdecea;border:1px solid #f5c6c0;border-radius:7px;padding:6px 10px;cursor:pointer;
+    transition:background .15s}
+  .logout-btn:hover{background:#fbddd9}
+  .icon-btn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink-2);
+    position:relative;transition:border-color .15s,background .15s}
+  .icon-btn:hover{background:#f3f6fb;border-color:#cdd6e3;color:var(--accent-3)}
+  .icon-btn svg{width:18px;height:18px}
+  .icon-btn .bdg{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;
+    border-radius:8px;background:var(--unpaid);color:#fff;font-size:9.5px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;border:2px solid #fff;letter-spacing:.02em}
+  .head-right{display:flex;align-items:center;gap:10px}
+  .source-sel{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);
+    border-radius:9px;padding:8px 30px 8px 12px;background:#fff
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%2333405a' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+    no-repeat right 10px center;
+    color:var(--ink);cursor:pointer;-webkit-appearance:none;-moz-appearance:none;appearance:none;
+    transition:border-color .15s,box-shadow .15s}
+  .source-sel:hover{border-color:#cdd6e3}
+  .source-sel:focus{outline:none;border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(31,111,224,.13)}
+  /* Sidebar section header — uniform little band that labels each block
+     (Ask AI · Quick Filters · Owners · Analytics) for visual hierarchy. */
+  .side-section{padding:11px 14px 6px;display:flex;align-items:center;justify-content:space-between;
+    background:#fff;border-bottom:1px solid var(--line-2)}
+  .side-section h3{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.09em;line-height:1}
+  .side-section .ct{font-size:10.5px;font-weight:700;color:var(--accent-2);background:#eef4ff;
+    padding:2px 8px;border-radius:999px;letter-spacing:.02em}
+
+  /* NLP query bar in the sidebar (slum-POC style: free-text + example chips). */
+  .nlp-row{padding:10px 12px 12px;border-bottom:1px solid var(--line);background:#fff}
+  .nlp-input-wrap{position:relative;display:flex;gap:7px;align-items:stretch}
+  .nlp-input-wrap .search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);
+    color:var(--muted-2);pointer-events:none;display:flex}
+  .nlp-row input{flex:1;border:1px solid var(--line);border-radius:9px;padding:10px 12px 10px 34px;
+    font:inherit;font-size:13px;background:#fafbfd;min-width:0;color:var(--ink);
+    transition:border-color .15s,box-shadow .15s,background .15s}
+  .nlp-row input::placeholder{color:var(--muted-2)}
+  .nlp-row input:focus{outline:none;border-color:var(--accent-2);background:#fff;
+    box-shadow:0 0 0 3px rgba(31,111,224,.13)}
+  .nlp-row .ask{font:inherit;font-size:12.5px;font-weight:700;color:#fff;
+    background:linear-gradient(180deg,#1f6fe0,#0a2e6e);border:0;border-radius:9px;
+    padding:0 16px;cursor:pointer;box-shadow:0 2px 6px rgba(10,46,110,.28);
+    display:inline-flex;align-items:center;gap:5px;transition:transform .12s,filter .15s}
+  .nlp-row .ask:hover{filter:brightness(1.06)}
+  .nlp-row .ask:active{transform:translateY(1px)}
+  .nlp-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-bottom:1px solid var(--line);background:#fff}
+  .ex-chip{font:inherit;font-size:11px;font-weight:600;color:#33404f;background:#f3f5f9;
+    border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;
+    transition:background .15s,border-color .15s,color .15s,transform .12s}
+  .ex-chip:hover{background:#e6ebf3;border-color:#cdd6e3;color:var(--ink)}
+  .ex-chip:active{transform:translateY(1px)}
+  .ex-chip.evasion{background:#fff4e0;color:#b8341f;border-color:#f5d0ad;font-weight:700}
+  .ex-chip.evasion:hover{background:#fde2c1;border-color:#eebc8a}
+
+  /* Evasion banner over the map when "Detect Floor Evasion" is active. */
+  .nlp-banner{position:absolute;top:46px;left:50%;transform:translateX(-50%);
+    background:linear-gradient(180deg,#c8202a,#8c1219);color:#fff;
+    padding:10px 14px 10px 18px;border-radius:10px;font-size:12.5px;font-weight:600;
+    box-shadow:0 10px 24px rgba(0,0,0,.28);z-index:10;display:none;
+    max-width:92%;align-items:center;gap:14px}
+  .nlp-banner.show{display:flex}
+  .nlp-banner b{font-weight:800}
+  .nlp-banner .close{background:rgba(255,255,255,.20);border:0;color:#fff;
+    border-radius:50%;width:22px;height:22px;font-size:14px;font-weight:700;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+  .nlp-banner .close:hover{background:rgba(255,255,255,.32)}
+
+  /* Evasion warning row inside the property popup. */
+  .prop-pop .evasion-row{background:#fff4e0;border-left:3px solid #f57c00;
+    padding:8px 10px;margin-top:6px;border-radius:4px;font-size:12px;
+    color:#5a2c00;line-height:1.5}
+  .prop-pop .evasion-row b{color:#b8341f}
+
+  /* Right-side property detail panel — replaces the floating popup so the
+     full record (header → all rows → 3 action buttons) is always visible
+     without clipping. Anchored inside the map shell. */
+  .detail-panel{position:absolute;top:46px;right:14px;bottom:14px;width:380px;
+    background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 14px 40px rgba(0,0,0,.22);z-index:20;display:none;
+    flex-direction:column;overflow:hidden}
+  .detail-panel.open{display:flex}
+  .dp-close{position:absolute;top:10px;right:10px;border:0;background:#f3f5f9;
+    width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;
+    font-weight:700;color:#33404f;display:flex;align-items:center;
+    justify-content:center;z-index:2;transition:background .15s}
+  .dp-close:hover{background:#e6ebf3}
+  .dp-body{flex:1;overflow-y:auto;padding:18px 18px 18px}
+  .dp-body::-webkit-scrollbar{width:6px}
+  .dp-body::-webkit-scrollbar-thumb{background:#cdd6e3;border-radius:3px}
+  .dp-body::-webkit-scrollbar-track{background:transparent}
+  /* Inside the panel the inner .prop-pop should grow with the body and not
+     impose its own scroll/clamp — the panel owns the scrolling. */
+  .detail-panel .prop-pop{max-height:none;overflow:visible;padding-right:0;
+    max-width:none;min-width:0}
+  @media (max-width: 1100px){
+    .detail-panel{width:320px}
+  }
+
+  main{display:grid;grid-template-columns:340px 1fr;overflow:hidden;min-height:0}
+
+  /* Sidebar */
+  aside{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  .search-row{padding:10px 12px 12px;border-bottom:1px solid var(--line);background:#fff;position:relative}
+  .search-row .wrap{position:relative}
+  .search-row .ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);
+    color:var(--muted-2);pointer-events:none;display:flex}
+  .search-row input{width:100%;border:1px solid var(--line);border-radius:9px;
+    padding:10px 12px 10px 34px;font:inherit;font-size:13.5px;background:#fafbfd;
+    transition:border-color .15s,box-shadow .15s,background .15s}
+  .search-row input::placeholder{color:var(--muted-2)}
+  .search-row input:focus{outline:none;border-color:var(--accent-2);background:#fff;
+    box-shadow:0 0 0 3px rgba(31,111,224,.13)}
+  .owner-list{flex:1;overflow-y:auto;min-height:0;background:#fff}
+  .owner-list::-webkit-scrollbar{width:6px}
+  .owner-list::-webkit-scrollbar-thumb{background:#cdd6e3;border-radius:3px}
+  .owner-list::-webkit-scrollbar-track{background:transparent}
+  .owner-item{display:flex;align-items:center;gap:11px;padding:11px 14px;
+    border-bottom:1px solid #f1f3f7;cursor:pointer;font-size:13px;
+    transition:background .12s,padding-left .12s}
+  .owner-item:hover{background:#f3f7ff;padding-left:18px}
+  .owner-item .flag{width:4px;height:28px;flex:none;border-radius:3px;
+    box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .owner-item .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);
+    line-height:1.35;flex:1;min-width:0}
+  .owner-item .nm .nm-top{font-weight:600;color:var(--ink);font-size:12.5px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .owner-item .nm .nm-sub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .owner-item .chev{color:var(--muted-2);flex:none;display:flex;opacity:0;transition:opacity .15s,transform .15s}
+  .owner-item:hover .chev{opacity:1;transform:translateX(2px)}
+  .owner-empty{padding:24px 20px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.5}
+  .owner-empty .ico{display:block;margin:0 auto 8px;color:var(--muted-2);opacity:.6}
+
+  .pie-wrap{border-top:1px solid var(--line);padding:14px 16px;background:#fff}
+  .pie-wrap h3{font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:10px;
+    text-transform:uppercase;letter-spacing:.09em}
+  .pie-row{display:flex;align-items:center;gap:14px}
+  .pie-svg-wrap{position:relative;width:120px;height:120px;flex:none}
+  .pie-svg-wrap .pie-center{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:none}
+  .pie-svg-wrap .pie-center .num{font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;line-height:1}
+  .pie-svg-wrap .pie-center .lbl{font-size:9.5px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.06em;margin-top:3px;font-weight:600}
+  .legend{font-size:11.5px;line-height:1.85;flex:1;min-width:0}
+  .legend > div{display:flex;align-items:center;gap:6px;color:var(--ink-2)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
+  .legend .pct{margin-left:auto;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* Right column */
+  .right{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:16px 16px 12px}
+  .kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:14px 16px 14px 18px;box-shadow:var(--shadow-sm);overflow:hidden;
+    transition:box-shadow .18s,transform .12s,border-color .18s}
+  .kpi:hover{box-shadow:var(--shadow-md);border-color:#cdd6e3}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent-2)}
+  .kpi.k-a::before{background:var(--accent-2)} .kpi.k-b::before{background:var(--unpaid)}
+  .kpi.k-c::before{background:var(--paid)}     .kpi.k-d::before{background:var(--partial)}
+  .kpi .kpi-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .kpi .t{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;
+    letter-spacing:.06em;line-height:1.3}
+  .kpi .ico{width:32px;height:32px;border-radius:9px;flex:none;display:flex;
+    align-items:center;justify-content:center;color:#fff;
+    box-shadow:0 2px 5px rgba(15,23,41,.10),inset 0 1px 0 rgba(255,255,255,.18)}
+  .kpi .ico svg{width:16px;height:16px}
+  .kpi.k-a .ico{background:linear-gradient(135deg,#1f6fe0,#0a2e6e)}
+  .kpi.k-b .ico{background:linear-gradient(135deg,#dc3545,#a01620)}
+  .kpi.k-c .ico{background:linear-gradient(135deg,#21a345,#147a30)}
+  .kpi.k-d .ico{background:linear-gradient(135deg,#d6a30c,#a37c00)}
+  .kpi .v{font-size:32px;font-weight:800;letter-spacing:-.025em;line-height:1;
+    font-variant-numeric:tabular-nums;color:var(--ink)}
+  .kpi .s{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:5px;
+    display:flex;align-items:center;gap:5px;line-height:1.3}
+  .kpi .s .badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;
+    border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em}
+  .kpi .s .badge.up{background:var(--paid-soft);color:#147a30}
+  .kpi .s .badge.dn{background:var(--unpaid-soft);color:#a01620}
+  .kpi .s .badge.nu{background:#eef1f6;color:var(--ink-2)}
+
+  .map-shell{margin:0 16px 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    position:relative;background:#fff;box-shadow:var(--shadow-sm)}
+  .map-shell .cap{position:absolute;top:0;left:0;right:0;background:rgba(255,255,255,.96);
+    backdrop-filter:saturate(160%) blur(6px);-webkit-backdrop-filter:saturate(160%) blur(6px);
+    border-bottom:1px solid var(--line);padding:9px 14px;font-size:12.5px;color:var(--ink-2);
+    z-index:5;display:flex;align-items:center;gap:10px;font-weight:500}
+  .map-shell .cap .ico{color:var(--accent-2);display:flex}
+  .map-shell .cap .cap-title{font-weight:700;color:var(--ink)}
+  .map-shell .cap .cap-meta{margin-left:auto;color:var(--muted);font-size:11.5px;
+    display:flex;align-items:center;gap:10px}
+  .map-shell .cap .cap-meta .sep{width:1px;height:12px;background:var(--line)}
+  .map-shell .cap .cap-meta .live-dot{width:6px;height:6px;border-radius:50%;background:var(--paid);
+    box-shadow:0 0 0 3px rgba(33,163,69,.18);display:inline-block;margin-right:5px;vertical-align:middle;
+    animation:pulse 2.4s ease-in-out infinite}
+  #map{position:absolute;inset:38px 0 0 0}
+  .loading{position:absolute;inset:38px 0 0 0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;background:rgba(255,255,255,.92);font-size:13.5px;
+    color:var(--muted);z-index:6}
+  .loading .ldr{width:36px;height:36px;border:3px solid #e3e7ee;border-top-color:var(--accent-2);
+    border-radius:50%;animation:sp 0.9s linear infinite}
+
+  /* In-map legend chip — floating top-left, mirrors building colours. */
+  .map-legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.96);
+    backdrop-filter:saturate(160%) blur(6px);-webkit-backdrop-filter:saturate(160%) blur(6px);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+    box-shadow:var(--shadow-md);z-index:9;font-size:11px;color:var(--ink-2);
+    min-width:170px}
+  .map-legend h4{font-size:9.5px;font-weight:800;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.09em;margin-bottom:7px}
+  .map-legend .lg-row{display:flex;align-items:center;gap:7px;padding:2px 0;line-height:1.4}
+  .map-legend .lg-row i{display:inline-block;width:10px;height:10px;border-radius:2px;
+    box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+  .map-legend .lg-row .ct{margin-left:auto;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* Floating help / hint bubble — sits under the legend. */
+  .map-hint{position:absolute;right:14px;bottom:14px;background:rgba(15,23,41,.85);
+    color:#fff;padding:8px 12px;border-radius:8px;font-size:11.5px;
+    z-index:8;display:none;align-items:center;gap:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25);font-weight:500}
+  .map-hint.show{display:inline-flex}
+  .map-hint kbd{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);
+    border-radius:4px;padding:1px 5px;font-size:10px;font-family:inherit;font-weight:700}
+
+  /* Bottom status bar — runs across the foot of the app. */
+  .statusbar{display:flex;align-items:center;gap:18px;padding:0 18px;background:#fff;
+    border-top:1px solid var(--line);font-size:11px;color:var(--muted);
+    font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .statusbar .sb-item{display:inline-flex;align-items:center;gap:6px}
+  .statusbar .sb-item b{color:var(--ink-2);font-weight:600}
+  .statusbar .sb-dot{width:7px;height:7px;border-radius:50%;background:var(--paid);
+    box-shadow:0 0 0 3px rgba(33,163,69,.18)}
+  .statusbar .sb-right{margin-left:auto;display:inline-flex;align-items:center;gap:18px}
+
+  /* Property popup — sized so the full card (header + all rows + the three
+     action buttons) is visible without scrolling on a 720p+ screen. */
+  .maplibregl-popup{max-width:360px!important}
+  .maplibregl-popup-content{max-height:86vh;overflow:hidden;border-radius:12px;
+    box-shadow:var(--shadow-lg);padding:14px 16px 16px}
+  .prop-pop{font-family:'Inter',sans-serif;min-width:290px;max-width:330px;
+    max-height:78vh;overflow-y:auto;overflow-x:hidden;padding-right:6px}
+  .prop-pop::-webkit-scrollbar{width:6px}
+  .prop-pop::-webkit-scrollbar-thumb{background:#cdd6e3;border-radius:3px}
+  .prop-pop::-webkit-scrollbar-track{background:transparent}
+  .prop-pop .pp-head{padding:14px 14px 12px;margin:-18px -18px 14px;
+    background:linear-gradient(135deg,#0a2e6e 0%,#1f6fe0 100%);color:#fff;
+    border-radius:10px 10px 0 0;position:relative;overflow:hidden}
+  .prop-pop .pp-head::after{content:"";position:absolute;right:-30px;top:-30px;
+    width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.06)}
+  .prop-pop .pp-head .pid{font-size:10.5px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;opacity:.78;margin-bottom:2px}
+  .prop-pop .pp-head .pid-val{font-size:15px;font-weight:800;letter-spacing:.01em}
+  .prop-pop .pp-head .pp-tag{display:inline-flex;align-items:center;gap:5px;margin-top:8px;
+    padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);
+    font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    border:1px solid rgba(255,255,255,.22)}
+  .prop-pop .pp-tag .dot{width:7px;height:7px;border-radius:50%;background:#fff}
+  .prop-pop .pid{font-size:13px;font-weight:800;color:#1f2733;text-align:center;
+    margin-bottom:4px;letter-spacing:.01em}
+  .prop-pop h4{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;
+    margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line);font-weight:700}
+  .prop-pop .row{font-size:12.5px;margin:6px 0;color:var(--ink-2);line-height:1.5;
+    display:flex;justify-content:space-between;gap:14px}
+  .prop-pop .row b{color:var(--muted);font-weight:600;font-size:11.5px;
+    text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;flex:none}
+  .prop-pop .row .val{text-align:right;font-weight:600;color:var(--ink);min-width:0;
+    overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+  .prop-pop .totals{margin-top:10px;padding:10px 12px;border-radius:8px;
+    background:linear-gradient(180deg,#fafbfd,#f4f6fa);border:1px solid var(--line)}
+  .prop-pop .totals .row{margin:3px 0}
+  .prop-pop .st{font-weight:700}
+  .prop-pop .acts{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+  .prop-pop button{font:inherit;font-size:12.5px;font-weight:700;border:0;
+    border-radius:8px;padding:10px 12px;cursor:pointer;color:#fff;
+    transition:filter .15s,transform .12s,box-shadow .15s;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    box-shadow:0 2px 5px rgba(15,23,41,.10)}
+  .prop-pop button:hover{filter:brightness(1.08);box-shadow:0 4px 10px rgba(15,23,41,.15)}
+  .prop-pop button:active{transform:translateY(1px)}
+  .prop-pop button svg{width:14px;height:14px}
+  .b-bill{background:linear-gradient(180deg,#1f6fe0,#0b3d91)}
+  .b-pay{background:linear-gradient(180deg,#21a345,#147a30)}
+  .b-notice{background:linear-gradient(180deg,#dc3545,#a01620)}
+
+  /* Modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(15,20,30,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:24px}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  .modal .x{position:sticky;top:0;float:right;margin:10px;border:0;background:#eef1f5;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px}
+  .doc{padding:30px 38px;color:#222;font-size:13px}
+  .doc h2{text-align:center;color:#b8341f;letter-spacing:.04em}
+  .doc h3{text-align:center;color:#444;font-weight:600;margin-bottom:14px}
+  .doc table{width:100%;border-collapse:collapse;margin:12px 0}
+  .doc th,.doc td{border:1px solid #d9dde4;padding:7px 10px;text-align:left;font-size:12.5px}
+  .doc th{background:#f4d9b0}
+  .doc .sec{background:#f3b96b;font-weight:700;padding:6px 10px;margin:14px 0 0}
+  .doc .tot td{font-weight:700;background:#fdeee2}
+  .doc .right{text-align:right}
+  .pay-card{padding:34px;text-align:center;max-width:430px;margin:auto}
+  .pay-card h2{color:var(--accent);font-size:20px;border-bottom:2px solid var(--accent);padding-bottom:10px;margin-bottom:18px}
+  .pay-card .kv{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-bottom:1px solid #eef1f5;text-align:left}
+  .pay-card .big{font-size:20px;font-weight:800;color:var(--accent)}
+  .pay-btn{display:block;width:100%;margin:10px 0 0;padding:13px;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;color:#fff}
+  .pay-upi{background:var(--accent)} .pay-card-btn{background:var(--accent-2)}
+  .pay-qr{margin:16px auto 4px;text-align:center}
+  .pay-qr img{border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff}
+  .qr-cap{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .pay-link{display:inline-block;margin:8px 8px 0;font-size:12.5px;color:var(--accent-2);
+    text-decoration:none;font-weight:600;cursor:pointer}
+  .pay-link:hover{text-decoration:underline}
+  .pay-seal{width:54px;height:54px;font-size:14px;margin:0 auto 12px}
+  .spin{width:46px;height:46px;border:4px solid #e3e7ee;border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:20px auto}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .ok-badge{background:#e7f6ec;border:1px solid #b6e3c4;color:#1c7a36;padding:12px;border-radius:8px;margin:14px 0;font-weight:600}
+  .doc .notice-actions{display:flex;gap:10px;margin-top:18px}
+  .doc .notice-actions button{border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;color:#fff;cursor:pointer}
+  /* ====== Demand-notice / PDF template ======================================
+     Formal municipal-style layout used by showNotice(): letterhead, notice
+     meta block, demand table, evasion section, signature block, footer.
+     Styled to render cleanly to A4 via window.print() → "Save as PDF". */
+  .rev-notice{font-family:'Inter','Cambria',Georgia,serif;color:#1a1a1a;
+    font-size:12.5px;line-height:1.55;padding:30px 38px}
+  .rev-letterhead{display:flex;align-items:center;gap:18px;
+    padding-bottom:14px;border-bottom:2px solid #0b3d91;margin-bottom:14px}
+  .rev-letterhead .rev-seal{width:62px;height:62px;flex:none;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,#1f6fe0,#0b3d91);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:15px;
+    font-weight:800;box-shadow:0 2px 6px rgba(11,61,145,.35);letter-spacing:.02em}
+  .rev-letterhead .rev-org h1{font-size:22px;font-weight:800;color:#0b3d91;
+    letter-spacing:.02em;margin:0;line-height:1.2}
+  .rev-letterhead .rev-dept{font-size:13px;font-weight:700;color:#33404f;margin-top:2px}
+  .rev-letterhead .rev-addr,.rev-letterhead .rev-contact{font-size:11.5px;color:#5a6473;margin-top:1px}
+  .rev-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+    border:1px solid #d9dde4;border-radius:6px;padding:10px 14px;margin-bottom:14px;
+    font-size:11.5px;color:#33404f}
+  .rev-meta b{color:#0b3d91;font-size:10px;text-transform:uppercase;
+    letter-spacing:.06em;display:block;margin-bottom:2px}
+  .rev-notice h2{text-align:center;color:#b8341f;letter-spacing:.06em;
+    font-size:16px;font-weight:800;margin:8px 0 2px}
+  .rev-notice h3{text-align:center;color:#33404f;font-weight:600;font-size:12.5px;
+    margin-bottom:14px}
+  .rev-addr-block{margin:14px 0 10px}
+  .rev-addr-block .to{padding:10px 14px;border-left:3px solid #0b3d91;
+    background:#f7f9fc;border-radius:0 6px 6px 0;line-height:1.6}
+  .rev-subject{margin:10px 0;padding:9px 12px;background:#f3f5f9;border-radius:4px;font-size:12.5px}
+  .rev-notice > p{margin:8px 0;text-align:justify}
+  .rev-block{margin:14px 0;border:1px solid #d9dde4;border-radius:6px;overflow:hidden}
+  .rev-block .rev-title{background:#f4d9b0;font-weight:800;padding:8px 12px;
+    font-size:11.5px;letter-spacing:.06em;color:#5a2c00}
+  .rev-block table{margin:0;border:0;width:100%;border-collapse:collapse}
+  .rev-block th,.rev-block td{border:0;border-bottom:1px solid #e8ebf0;
+    padding:7px 12px;font-size:12px;text-align:left}
+  .rev-block table tr:last-child th,.rev-block table tr:last-child td{border-bottom:0}
+  .rev-block p{padding:8px 12px;margin:0}
+  .rev-block ul,.rev-block ol{padding:8px 12px 10px 30px;margin:0}
+  .rev-block li{margin:3px 0}
+  .rev-block.warn{border-color:#f5c6a8}
+  .rev-block.warn .rev-title{background:#fde2c1;color:#a8331a}
+  .rev-demand th{background:#0b3d91;color:#fff;font-weight:700;border-color:#0b3d91}
+  .rev-demand th.right,.rev-demand td.right{text-align:right}
+  .rev-demand .tot{background:#fdeee2;font-weight:800}
+  .rev-amount-words{padding:9px 12px;font-size:11.5px;background:#fafbfd;
+    border-top:1px solid #e8ebf0;font-style:italic}
+  .rev-sign{display:grid;grid-template-columns:1fr 230px;gap:24px;margin-top:24px;align-items:end}
+  .rev-sign-right{text-align:right;line-height:1.5}
+  .rev-sd{font-size:22px;font-style:italic;font-family:Georgia,serif;
+    margin-bottom:18px;color:#0b3d91}
+  .rev-footer{margin-top:24px;padding-top:12px;border-top:1px dashed #c9ced8;
+    font-size:10.5px;color:#5a6473;text-align:center;line-height:1.55}
+
+  @media print{
+    body *{visibility:hidden}
+    #print-area,#print-area *{visibility:visible}
+    #print-area{position:absolute;inset:0;margin:0;padding:0}
+    .modal,.modal .x,.notice-actions{display:none !important}
+    .rev-notice{padding:0;font-size:11px;line-height:1.5}
+    .rev-letterhead .rev-org h1{font-size:19px}
+    .rev-meta{font-size:10.5px}
+    .rev-block,.rev-letterhead{page-break-inside:avoid}
+    @page{size:A4;margin:18mm 14mm}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="seal" aria-hidden="true">RMC</div>
+      <div class="brand-txt">
+        <h1 id="title">Municipal Corporation · Property Tax Dashboard</h1>
+        <div class="sub">3D GIS Field Operations Console</div>
+      </div>
+      <div class="head-divider"></div>
+      <span class="head-pill" title="System status"><span class="dot"></span>Live</span>
+    </div>
+    <div class="head-right">
+      <button class="icon-btn" id="btn-refresh" title="Refresh data" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="bdg" id="notif-badge">3</span>
+      </button>
+      <div class="head-divider"></div>
+      <div class="user-chip" id="user-chip">
+        <div class="avatar" id="user-avatar">C</div>
+        <div class="user-meta">
+          <div class="u-name" id="user-name">Collector</div>
+          <div class="u-role">Property Tax Collector</div>
+        </div>
+        <button class="logout-btn" onclick="logout()" title="Sign out">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="side-section">
+        <h3>Ask AI Assistant</h3>
+        <span class="ct">NLP</span>
+      </div>
+      <div class="nlp-row">
+        <div class="nlp-input-wrap">
+          <span class="search-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input id="nlp-input" type="text" placeholder="e.g. unpaid commercial, detect floor evasion" autocomplete="off"/>
+          <button class="ask" id="nlp-ask" title="Run query">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            Ask
+          </button>
+        </div>
+      </div>
+      <div class="side-section">
+        <h3>Quick Filters</h3>
+      </div>
+      <div class="nlp-chips">
+        <button class="ex-chip" data-q="paid">Paid</button>
+        <button class="ex-chip" data-q="unpaid">Unpaid</button>
+        <button class="ex-chip" data-q="partially paid">Partial Paid</button>
+        <button class="ex-chip" data-q="not applicable">N/A</button>
+        <button class="ex-chip" data-q="residential">Residential</button>
+        <button class="ex-chip" data-q="commercial">Commercial</button>
+        <button class="ex-chip" data-q="non-residential">Non-Residential</button>
+        <button class="ex-chip" data-q="unpaid commercial">Unpaid Commercial</button>
+        <button class="ex-chip" data-q="unpaid residential">Unpaid Residential</button>
+        <button class="ex-chip evasion" data-q="detect floor evasion">⚠ Detect Floor Evasion</button>
+      </div>
+      <div class="side-section">
+        <h3>Property Owners</h3>
+        <span class="ct" id="owner-count">—</span>
+      </div>
+      <div class="search-row">
+        <div class="wrap">
+          <span class="ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input id="search" type="search" placeholder="Search owner or property ID…" autocomplete="off"/>
+        </div>
+      </div>
+      <div class="owner-list" id="owner-list"></div>
+      <div class="pie-wrap">
+        <h3>Payment Status</h3>
+        <div class="pie-row">
+          <div class="pie-svg-wrap">
+            <svg id="pie" width="120" height="120" viewBox="0 0 120 120"></svg>
+            <div class="pie-center" id="pie-center"></div>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+      <div class="pie-wrap">
+        <h3>Property Categories</h3>
+        <div class="legend" id="cat-legend"></div>
+      </div>
+    </aside>
+
+    <div class="right">
+      <div class="kpis">
+        <div class="kpi k-a">
+          <div class="kpi-top">
+            <div class="t">Total Properties</div>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/><path d="M9 9h6v12H9z"/></svg></div>
+          </div>
+          <div class="v" id="k-total">—</div>
+          <div class="s"><span class="badge nu" id="k-total-sub">Surveyed</span> across the ward</div>
+        </div>
+        <div class="kpi k-b">
+          <div class="kpi-top">
+            <div class="t">Unpaid Properties</div>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+          </div>
+          <div class="v" id="k-unpaid">—</div>
+          <div class="s"><span class="badge dn" id="k-unpaid-sub">—</span>of total</div>
+        </div>
+        <div class="kpi k-c">
+          <div class="kpi-top">
+            <div class="t">Total Tax Demand</div>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+          </div>
+          <div class="v" id="k-tax">—</div>
+          <div class="s"><span class="badge up">INR</span>billed this cycle</div>
+        </div>
+        <div class="kpi k-d">
+          <div class="kpi-top">
+            <div class="t">Outstanding Dues</div>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+          </div>
+          <div class="v" id="k-due">—</div>
+          <div class="s"><span class="badge dn" id="k-due-sub">—</span>recovery pending</div>
+        </div>
+      </div>
+      <div class="map-shell">
+        <div class="cap" id="cap">
+          <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <span class="cap-title" id="cap-title">Property Tax 3D Map</span>
+          <span id="cap-meta-inline" style="color:var(--muted);font-weight:500">— loading…</span>
+          <span class="cap-meta">
+            <span><span class="live-dot"></span>Live</span>
+            <span class="sep"></span>
+            <span>Imagery © Esri</span>
+          </span>
+        </div>
+        <div id="map"></div>
+        <div class="nlp-banner" id="nlp-banner">
+          <span class="msg"></span>
+          <button class="close" id="nlp-banner-close" title="Close">×</button>
+        </div>
+        <aside class="detail-panel" id="detail-panel">
+          <button class="dp-close" id="dp-close" title="Close">×</button>
+          <div class="dp-body" id="dp-body"></div>
+        </aside>
+        <div class="map-legend" id="map-legend">
+          <h4>Tax Status</h4>
+          <div class="lg-row"><i style="background:#21a345"></i>Paid<span class="ct" id="lg-paid">—</span></div>
+          <div class="lg-row"><i style="background:#c8202a"></i>Unpaid<span class="ct" id="lg-unpaid">—</span></div>
+          <div class="lg-row"><i style="background:#e3b505"></i>Partial<span class="ct" id="lg-partial">—</span></div>
+          <div class="lg-row"><i style="background:#9aa3b2"></i>N / A<span class="ct" id="lg-na">—</span></div>
+        </div>
+        <div class="map-hint" id="map-hint">
+          <span>Click any building for details</span>
+        </div>
+        <div class="loading" id="loading">
+          <div class="ldr"></div>
+          <div>Loading survey &amp; building footprints…</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="statusbar">
+    <span class="sb-item"><span class="sb-dot"></span><b id="sb-source">Loading…</b></span>
+    <span class="sb-item">Properties in view: <b id="sb-view">—</b></span>
+    <span class="sb-item">Total surveyed: <b id="sb-total">—</b></span>
+    <span class="sb-right">
+      <span class="sb-item">Updated <b id="sb-updated">—</b></span>
+      <span class="sb-item">© RMC · GIS Cell</span>
+    </span>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <button class="x" id="modal-x">×</button>
+    <div id="print-area"></div>
+  </div>
+</div>
+
+<script>
+/* ---- Auth guard: collectors must sign in via /login first ---- */
+const AUTH = (()=>{
+  try{ return JSON.parse(localStorage.getItem("rmc_auth")
+                      || sessionStorage.getItem("rmc_auth")); }
+  catch(e){ return null; }
+})();
+if(!AUTH){ location.replace("/login"); }
+function logout(){
+  localStorage.removeItem("rmc_auth");
+  sessionStorage.removeItem("rmc_auth");
+  location.replace("/login");
+}
+if(AUTH){
+  const nm = AUTH.name || AUTH.id || "Collector";
+  document.getElementById("user-name").textContent = nm;
+  document.getElementById("user-avatar").textContent = (nm.trim()[0]||"C").toUpperCase();
+}
+
+const STATUS_COLOR = {
+  "Paid":"#21a345", "Unpaid":"#c8202a", "Partially Paid":"#e3b505", "Not Applicable":"#9aa3b2"
+};
+const INR = n => "₹" + Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+function compact(n){
+  n = Number(n)||0;
+  if(n>=1e7) return (n/1e7).toFixed(1).replace(/\.0$/,"")+"Cr";
+  if(n>=1e6) return (n/1e6).toFixed(1).replace(/\.0$/,"")+"M";
+  if(n>=1e3) return (n/1e3).toFixed(1).replace(/\.0$/,"")+"k";
+  return String(Math.round(n));
+}
+
+let MAP, DATA=null, BYID=new Map(), FILTER="", CAT_FILTER="", EVASION_FILTER=false, VISIBLE_IDS=null, SEARCH="";
+
+const CATEGORY_COLOR = {
+  "Residential":"#1f6fe0", "Commercial":"#e3b505", "Non-Residential":"#9aa3b2"
+};
+
+/* Buildings are always coloured by tax status. The status filter HIDES the
+   non-matching buildings (MapLibre setFilter) so the selected status stands
+   alone on the map — matching the reference dashboard exactly. */
+function bldgColorExpr(){
+  return ["match",["get","tax_status"],
+    "Paid","#21a345","Unpaid","#c8202a","Partially Paid","#e3b505",
+    "Not Applicable","#9aa3b2","#888"];
+}
+function bldgHeightExpr(){ return ["get","height"]; }
+
+/* A small tileable texture per status: the status colour with thin darker
+   seams so the extruded walls read as stacked floors (storeys) like the
+   reference 3D city scene, instead of flat solid blocks. */
+function makeFloorTex(hex){
+  const S=24, c=document.createElement("canvas"); c.width=c.height=S;
+  const x=c.getContext("2d");
+  x.fillStyle=hex; x.fillRect(0,0,S,S);
+  // darker floor seam every tile (bottom 2px) + a faint mid line
+  x.fillStyle="rgba(0,0,0,.22)"; x.fillRect(0,S-2,S,2);
+  x.fillStyle="rgba(0,0,0,.10)"; x.fillRect(0,Math.floor(S/2),S,1);
+  // subtle top highlight so seams have depth
+  x.fillStyle="rgba(255,255,255,.10)"; x.fillRect(0,0,S,1);
+  const d=x.getImageData(0,0,S,S);
+  return {width:S,height:S,data:d.data};
+}
+const STATUS_HEX={"Paid":"#21a345","Unpaid":"#c8202a",
+  "Partially Paid":"#e3b505","Not Applicable":"#9aa3b2"};
+function addFloorTextures(){
+  Object.entries(STATUS_HEX).forEach(([k,hex])=>{
+    const id="tex-"+k;
+    if(!MAP.hasImage(id)) MAP.addImage(id, makeFloorTex(hex), {pixelRatio:2});
+  });
+}
+function bldgPatternExpr(){
+  return ["match",["get","tax_status"],
+    "Paid","tex-Paid","Unpaid","tex-Unpaid",
+    "Partially Paid","tex-Partially Paid","Not Applicable","tex-Not Applicable",
+    "tex-Paid"];
+}
+
+// Satellite-imagery hybrid background — Esri World Imagery with a separate
+// labels layer overlaid for road / place names, mirroring the "Hybrid" view
+// on the slum-map dashboard.
+const RASTER_STYLE = {
+  version:8,
+  glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  sources:{
+    imagery:{ type:"raster",
+      tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      tileSize:256, maxzoom:19,
+      attribution:"Imagery © Esri, Maxar, Earthstar Geographics" },
+    labels:{ type:"raster",
+      tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+      tileSize:256, maxzoom:19,
+      attribution:"Labels © Esri" }
+  },
+  layers:[
+    { id:"sat",        type:"raster", source:"imagery" },
+    { id:"sat-labels", type:"raster", source:"labels" }
+  ]
+};
+
+// Deployment build: the source-picker dropdown is hidden and the dashboard
+// silently pre-loads the bundled Dayananda KMZ. We still surface a friendly
+// brand label in the status bar instead of the raw filename.
+const BRAND_LABEL = "Municipal Corporation";
+
+function applyBrandLabel(){
+  const sbSrc = document.getElementById("sb-source");
+  if(sbSrc) sbSrc.textContent = BRAND_LABEL;
+}
+
+function refreshUpdatedStamp(){
+  const el = document.getElementById("sb-updated");
+  if(!el) return;
+  const d = new Date();
+  el.textContent = d.toLocaleString("en-IN",{
+    day:"2-digit", month:"short", year:"numeric",
+    hour:"2-digit", minute:"2-digit"
+  });
+}
+
+async function boot(kmz){
+  document.getElementById("loading").style.display="flex";
+  if(MAP){ MAP.remove(); MAP=null; }
+  const r = await fetch("/api/dashboard/properties?kmz="+encodeURIComponent(kmz||"dayanada"));
+  if(!r.ok){ document.getElementById("loading").textContent="Failed to load: "+r.status; return; }
+  DATA = await r.json();
+  BYID = new Map(DATA.properties.features.map(f=>[f.id, f.properties]));
+  const c = DATA.center || [77.59,12.94];
+
+  MAP = new maplibregl.Map({
+    container:"map", style:RASTER_STYLE,
+    center:c, zoom:17, pitch:58, bearing:-20, maxPitch:75, attributionControl:true
+  });
+  MAP.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-right");
+
+  MAP.on("load", ()=>{
+    // Features carry a numeric feature-level `id`, so MapLibre exposes it as
+    // feature.id in queryRenderedFeatures/click — no promoteId needed.
+    MAP.addSource("props",{ type:"geojson", data:DATA.properties });
+    addFloorTextures();
+    MAP.addLayer({
+      id:"buildings", type:"fill-extrusion", source:"props",
+      paint:{
+        "fill-extrusion-color":bldgColorExpr(),       // fallback if pattern misses
+        "fill-extrusion-pattern":bldgPatternExpr(),    // floor-line texture
+        "fill-extrusion-height":bldgHeightExpr(),
+        "fill-extrusion-base":0,
+        "fill-extrusion-opacity":1
+      }
+    });
+    if(DATA.boundary){
+      MAP.addSource("bnd",{type:"geojson",data:{type:"Feature",geometry:DATA.boundary}});
+      MAP.addLayer({id:"bnd-l",type:"line",source:"bnd",
+        paint:{"line-color":"#0b3d91","line-width":2,"line-dasharray":[2,1]}});
+    }
+    MAP.on("click","buildings", e=>{
+      if(e.features.length) openDetailPanel(e.features[0].id);
+    });
+    MAP.on("mouseenter","buildings",()=>MAP.getCanvas().style.cursor="pointer");
+    MAP.on("mouseleave","buildings",()=>MAP.getCanvas().style.cursor="");
+    MAP.on("idle", recompute);
+    document.getElementById("loading").style.display="none";
+    buildGlobals();   // pie + owner list reflect the whole dataset (stable)
+    recompute();      // KPIs reflect what's in view
+    refreshUpdatedStamp();
+    // Map hint — appears for ~5s after each fresh load.
+    const hint = document.getElementById("map-hint");
+    if(hint){
+      hint.classList.add("show");
+      clearTimeout(window.__hintT);
+      window.__hintT = setTimeout(()=>hint.classList.remove("show"), 5000);
+    }
+    // Status footer always shows the brand — never the raw KMZ filename.
+    applyBrandLabel();
+  });
+}
+
+/* Pie + owner list are dataset-wide and stable (like the reference video),
+   independent of zoom/filter. Rebuilt only when a payment changes state. */
+function buildGlobals(){
+  drawPie(DATA.summary.status_counts);
+  drawCategories(DATA.summary.category_counts || {});
+  renderList(allRecs());
+}
+
+function drawCategories(counts){
+  const total = Object.values(counts).reduce((a,b)=>a+b,0)||1;
+  document.getElementById("cat-legend").innerHTML = Object.entries(counts).map(([k,v])=>
+    `<div><i style="background:${CATEGORY_COLOR[k]||'#888'}"></i><span>${k}</span><span class="pct">${compact(v)} · ${((v/total)*100).toFixed(1)}%</span></div>`).join("");
+}
+function allRecs(){
+  return DATA.properties.features.map(f=>({id:f.id, ...f.properties}));
+}
+
+/* ---- KPI / list / pie recompute over the *visible* (and filtered) set ---- */
+function currentSet(){
+  let ids;
+  if(MAP && MAP.getLayer("buildings")){
+    const seen=new Set();
+    MAP.queryRenderedFeatures({layers:["buildings"]}).forEach(f=>seen.add(f.id));
+    ids=[...seen];
+  } else {
+    ids=[...BYID.keys()];
+  }
+  let recs = ids.map(id=>({id,...BYID.get(id)})).filter(Boolean);
+  if(FILTER) recs = recs.filter(r=>r.tax_status===FILTER);
+  if(CAT_FILTER) recs = recs.filter(r=>r.usage===CAT_FILTER);
+  if(EVASION_FILTER) recs = recs.filter(r=>(r.extra_floors||0) > 0);
+  return recs;
+}
+
+function recompute(){
+  const recs = currentSet();
+  VISIBLE_IDS = new Set(recs.map(r=>r.id));
+  let unpaidCnt=0, taxSum=0, dueSum=0;
+  const counts={"Paid":0,"Unpaid":0,"Partially Paid":0,"Not Applicable":0};
+  recs.forEach(r=>{
+    counts[r.tax_status]=(counts[r.tax_status]||0)+1;
+    taxSum+=Number(r.total_payable)||0;
+    dueSum+=Number(r.amount_due)||0;
+    if(r.tax_status==="Unpaid") unpaidCnt++;
+  });
+  // Total Number of Properties is a dataset constant — it does NOT shrink
+  // when chip filters or zoom narrow the view. The other three KPIs reflect
+  // the in-view / filtered subset so the collector can see what they're
+  // currently looking at (e.g. "how much is unpaid in this commercial view?").
+  const totalAll = (DATA && DATA.summary && DATA.summary.total_properties) || recs.length;
+  document.getElementById("k-total").textContent  = compact(totalAll);
+  document.getElementById("k-unpaid").textContent = compact(unpaidCnt);
+  document.getElementById("k-tax").textContent    = "₹" + compact(taxSum);
+  document.getElementById("k-due").textContent    = "₹" + compact(dueSum);
+
+  // KPI sub-badges: % of unpaid props, % of recovery still pending
+  const unpaidPct = totalAll ? Math.round((unpaidCnt/totalAll)*100) : 0;
+  const duePct    = taxSum   ? Math.round((dueSum/taxSum)*100)      : 0;
+  const elUS = document.getElementById("k-unpaid-sub");
+  const elDS = document.getElementById("k-due-sub");
+  if(elUS) elUS.textContent = unpaidPct + "%";
+  if(elDS) elDS.textContent = duePct    + "%";
+
+  // Map caption splits into title + meta so we can use distinct typography.
+  const capMeta = document.getElementById("cap-meta-inline");
+  if(capMeta) capMeta.textContent = "— " + recs.length.toLocaleString("en-IN") + " in view";
+  const capTitle = document.getElementById("cap-title");
+  if(capTitle) capTitle.textContent = "Property Tax 3D Map";
+
+  // Floating in-map legend counts
+  const lgP=document.getElementById("lg-paid");
+  const lgU=document.getElementById("lg-unpaid");
+  const lgPa=document.getElementById("lg-partial");
+  const lgN=document.getElementById("lg-na");
+  if(lgP)  lgP.textContent  = compact(counts["Paid"]);
+  if(lgU)  lgU.textContent  = compact(counts["Unpaid"]);
+  if(lgPa) lgPa.textContent = compact(counts["Partially Paid"]);
+  if(lgN)  lgN.textContent  = compact(counts["Not Applicable"]);
+
+  // Status footer
+  const sbView=document.getElementById("sb-view");
+  const sbTotal=document.getElementById("sb-total");
+  if(sbView)  sbView.textContent  = recs.length.toLocaleString("en-IN");
+  if(sbTotal) sbTotal.textContent = totalAll.toLocaleString("en-IN");
+}
+
+function drawPie(counts){
+  const total = Object.values(counts).reduce((a,b)=>a+b,0)||1;
+  const svg=document.getElementById("pie"); svg.innerHTML="";
+  // Donut geometry: outer ring with a hollow centre so we can overlay
+  // the total count + label in the middle (more polished than a flat pie).
+  const cx=60,cy=60,R=52,r=33;
+  const nonzero=Object.entries(counts).filter(([,v])=>v>0);
+  function donutSlice(a0,a1,color){
+    const x0o=cx+R*Math.cos(a0), y0o=cy+R*Math.sin(a0);
+    const x1o=cx+R*Math.cos(a1), y1o=cy+R*Math.sin(a1);
+    const x0i=cx+r*Math.cos(a1), y0i=cy+r*Math.sin(a1);
+    const x1i=cx+r*Math.cos(a0), y1i=cy+r*Math.sin(a0);
+    const big=(a1-a0)>Math.PI?1:0;
+    const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    p.setAttribute("d",
+      `M${x0o.toFixed(2)},${y0o.toFixed(2)} `+
+      `A${R},${R} 0 ${big} 1 ${x1o.toFixed(2)},${y1o.toFixed(2)} `+
+      `L${x0i.toFixed(2)},${y0i.toFixed(2)} `+
+      `A${r},${r} 0 ${big} 0 ${x1i.toFixed(2)},${y1i.toFixed(2)} Z`);
+    p.setAttribute("fill",color);
+    svg.appendChild(p);
+  }
+  if(nonzero.length===1){
+    // Single status — draw a full ring.
+    const o=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    o.setAttribute("cx",cx);o.setAttribute("cy",cy);o.setAttribute("r",R);
+    o.setAttribute("fill",STATUS_COLOR[nonzero[0][0]]);
+    svg.appendChild(o);
+    const i=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    i.setAttribute("cx",cx);i.setAttribute("cy",cy);i.setAttribute("r",r);
+    i.setAttribute("fill","#fff");
+    svg.appendChild(i);
+  } else {
+    let a0=-Math.PI/2;
+    Object.entries(counts).forEach(([k,v])=>{
+      if(!v) return;
+      const frac=v/total, a1=a0+frac*2*Math.PI;
+      donutSlice(a0,a1,STATUS_COLOR[k]);
+      a0=a1;
+    });
+  }
+  const pieCenter=document.getElementById("pie-center");
+  if(pieCenter){
+    pieCenter.innerHTML = `<div class="num">${compact(total)}</div><div class="lbl">Properties</div>`;
+  }
+  document.getElementById("legend").innerHTML = Object.entries(counts).map(([k,v])=>
+    `<div><i style="background:${STATUS_COLOR[k]}"></i><span>${k}</span><span class="pct">${((v/total)*100).toFixed(1)}%</span></div>`).join("");
+}
+
+function renderList(recs){
+  let list = recs;
+  if(SEARCH){
+    const q=SEARCH.toLowerCase();
+    list = list.filter(r=>(r.owner||"").toLowerCase().includes(q) || (r.property_id||"").toLowerCase().includes(q));
+  }
+  const totalMatched = list.length;
+  list = list.slice(0,400);
+  const chev = `<span class="chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>`;
+  document.getElementById("owner-list").innerHTML = list.map(r=>{
+    const amt = Number(r.total_payable).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+    return `<div class="owner-item" data-id="${r.id}" title="${r.property_id || ''}">
+       <span class="flag" style="background:${STATUS_COLOR[r.tax_status]}"></span>
+       <span class="nm">
+         <span class="nm-top">${r.owner}</span>
+         <span class="nm-sub">${r.property_id || '—'} · ₹${amt}</span>
+       </span>
+       ${chev}
+     </div>`;
+  }).join("") || `<div class="owner-empty">
+       <span class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+       No matching properties in view.
+     </div>`;
+  const oc=document.getElementById("owner-count");
+  if(oc) oc.textContent = totalMatched.toLocaleString("en-IN");
+}
+
+document.getElementById("owner-list").addEventListener("click", e=>{
+  const it=e.target.closest(".owner-item"); if(!it) return;
+  const id=Number(it.dataset.id), rec=BYID.get(id);
+  const f=DATA.properties.features.find(x=>x.id===id);
+  if(f){
+    const c=centroidOf(f.geometry);
+    MAP.flyTo({center:c, zoom:19, pitch:58});
+    setTimeout(()=>openDetailPanel(id),600);
+  }
+});
+
+function centroidOf(geom){
+  const ring = geom.type==="Polygon"?geom.coordinates[0]:geom.coordinates[0][0];
+  let x=0,y=0; ring.forEach(p=>{x+=p[0];y+=p[1]});
+  return [x/ring.length, y/ring.length];
+}
+
+/* ---- Property detail panel ----
+   Side panel anchored to the right of the map shell. Replaces the previous
+   MapLibre popup so the full record + 3 action buttons are always visible,
+   regardless of how much evasion / address text the property has. */
+function openDetailPanel(id){
+  const r=BYID.get(id); if(!r) return;
+  const statusColor = STATUS_COLOR[r.tax_status] || "#888";
+  document.getElementById("dp-body").innerHTML = `<div class="prop-pop">
+    <div class="pp-head">
+      <div class="pid">Property ID</div>
+      <div class="pid-val">${r.property_id}</div>
+      <div class="pp-tag"><span class="dot" style="background:${statusColor}"></span>${r.tax_status}</div>
+    </div>
+    <h4>Owner &amp; Contact</h4>
+    <div class="row"><b>Owner</b><span class="val">${r.owner}</span></div>
+    <div class="row"><b>Contact</b><span class="val">${r.phone}</span></div>
+    <div class="row"><b>Email</b><span class="val">${r.email}</span></div>
+    <div class="row"><b>Address</b><span class="val">${r.address}</span></div>
+    <h4 style="margin-top:14px">Property Profile</h4>
+    <div class="row"><b>Use Type</b><span class="val" style="color:${CATEGORY_COLOR[r.usage]||'var(--ink)'}">${r.usage}</span></div>
+    <div class="row"><b>Carpet Area</b><span class="val">${r.length_m} × ${r.breadth_m} m · ${r.carpet_area_m2} m²</span></div>
+    <div class="row"><b>Floors</b><span class="val">${r.floors ?? "—"} storeys</span></div>
+    ${(r.extra_floors > 0) ? `<div class="evasion-row">
+      <b>⚠ Floor Discrepancy Detected</b><br>
+      Declared on tax record: <b>${r.declared_floors}</b> storeys<br>
+      Actual built: <b>${r.floors}</b> storeys (+${r.extra_floors} undeclared)<br>
+      Estimated additional tax owed: <b>${INR(r.evasion_amount)}</b>
+    </div>` : ''}
+    <div class="totals">
+      <div class="row"><b>Total Tax</b><span class="val">${INR(r.total_payable)}</span></div>
+      <div class="row"><b>Amount Due</b><span class="val" style="color:${r.amount_due>0?'var(--unpaid)':'var(--paid)'}">${INR(r.amount_due||0)}</span></div>
+      <div class="row"><b>Status</b><span class="val st" style="color:${statusColor}">${r.tax_status}</span></div>
+    </div>
+    <div class="acts">
+      <button class="b-bill" onclick="showBill(${id})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+        View Bill
+      </button>
+      <button class="b-pay" onclick="showPay(${id})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        Pay Now
+      </button>
+      <button class="b-notice" onclick="showNotice(${id})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Send Notice
+      </button>
+    </div>
+  </div>`;
+  document.getElementById("dp-body").scrollTop = 0;
+  document.getElementById("detail-panel").classList.add("open");
+}
+function closeDetailPanel(){
+  document.getElementById("detail-panel").classList.remove("open");
+}
+document.getElementById("dp-close").onclick = closeDetailPanel;
+
+/* ---- Modals: Bill / Pay / Notice ---- */
+const modalBg=document.getElementById("modal-bg");
+const printArea=document.getElementById("print-area");
+document.getElementById("modal-x").onclick=()=>modalBg.classList.remove("open");
+modalBg.addEventListener("click",e=>{if(e.target===modalBg)modalBg.classList.remove("open")});
+function openModal(html){ printArea.innerHTML=html; modalBg.classList.add("open"); }
+function closeModal(){ modalBg.classList.remove("open"); }
+
+function billRows(r){
+  return Object.entries(r.bill_heads).map(([k,v])=>
+    `<tr><td>${k}</td><td class="right">${Number(r.arrears&&k==="Property Tax"?r.arrears:0).toFixed(2)}</td><td class="right">${Number(v).toFixed(2)}</td></tr>`).join("");
+}
+function showBill(id){
+  const r=BYID.get(id);
+  openModal(`<div class="doc">
+    <h2>RAICHUR MUNICIPAL CORPORATION</h2>
+    <h3>RMC — Property Tax Department</h3>
+    <table><tr><th>Billing Year</th><td>${r.billing_year}</td><th>Bill Date</th><td>${r.bill_date}</td></tr>
+    <tr><th>Due Date</th><td>${r.due_date}</td><th>Status</th><td style="color:${STATUS_COLOR[r.tax_status]};font-weight:700">${r.tax_status}</td></tr></table>
+    <div class="sec">OWNER DETAILS</div>
+    <table><tr><th>Owner Name</th><td>${r.owner}</td></tr>
+    <tr><th>Postal Address</th><td>${r.address}</td></tr>
+    <tr><th>Email</th><td>${r.email}</td><th>Phone</th><td>${r.phone}</td></tr></table>
+    <div class="sec">PROPERTY DETAILS</div>
+    <table><tr><th>Society</th><td>${r.society}</td><th>Dwelling ID</th><td>${r.property_id}</td></tr>
+    <tr><th>Construction Year</th><td>${r.construction_year}</td><th>Usage</th><td>${r.usage}</td></tr>
+    <tr><th>Length (m)</th><td>${r.length_m}</td><th>Breadth (m)</th><td>${r.breadth_m}</td></tr>
+    <tr><th>Carpet Area (Sq.m)</th><td colspan="3">${r.length_m} × ${r.breadth_m} = ${r.carpet_area_m2}</td></tr></table>
+    <table><tr><th>Tax Heads</th><th class="right">Arrears</th><th class="right">Current</th></tr>
+    ${billRows(r)}
+    <tr class="tot"><td>Total Payable Tax</td><td class="right">${Number(r.arrears).toFixed(2)}</td><td class="right">${Number(r.total_current).toFixed(2)}</td></tr>
+    <tr class="tot"><td>Net Payable Amount</td><td colspan="2" class="right">${Number(r.total_payable).toFixed(2)}</td></tr></table>
+    <p style="margin-top:14px;color:#888;font-size:11px">NOTE: This is a computer generated print, hence no signature required.</p>
+  </div>`);
+}
+
+function showPay(id){
+  const r=BYID.get(id);
+  const upi="upi://pay?pa=rmc.proptax@gov&pn="+encodeURIComponent("Municipal Corporation Property Tax")
+    +"&am="+Number(r.total_payable||0).toFixed(2)+"&cu=INR&tn="+encodeURIComponent("Property Tax "+r.property_id);
+  const qr="https://api.qrserver.com/v1/create-qr-code/?size=150x150&qzone=1&data="+encodeURIComponent(upi);
+  openModal(`<div class="pay-card" id="pay-stage">
+    <h2>Municipal Corporation Property Tax Portal</h2>
+    <div class="kv"><span><b>Building ID</b></span><span>${r.property_id}</span></div>
+    <div class="kv"><span><b>Owner</b></span><span>${r.owner}</span></div>
+    <div class="kv"><span><b>Address</b></span><span style="max-width:230px;text-align:right">${r.address}</span></div>
+    <div class="kv"><span><b>Property Use</b></span><span>${r.usage}</span></div>
+    <div class="kv"><span><b>Carpet Area</b></span><span>${r.length_m} m × ${r.breadth_m} m = ${r.carpet_area_m2} m²</span></div>
+    <div class="kv"><span><b>Status</b></span><span style="color:${STATUS_COLOR[r.tax_status]};font-weight:700">${r.tax_status}</span></div>
+    <div class="kv"><span><b>Total Tax</b></span><span class="big">${INR(r.total_payable)}</span></div>
+    <div class="pay-qr">
+      <img src="${qr}" alt="UPI payment QR" width="150" height="150"
+           onerror="this.style.display='none'"/>
+      <div class="qr-cap">Scan to pay · <b>rmc.proptax@gov</b></div>
+    </div>
+    <button class="pay-btn pay-upi" onclick="payProcess(${id})">Pay via UPI</button>
+    <button class="pay-btn pay-card-btn" onclick="payProcess(${id})">Pay by Card</button>
+    <a class="pay-link" href="${qr}" download="rmc-tax-${r.property_id}.png">Download QR Code</a>
+    <a class="pay-link" href="javascript:void(0)" onclick="closeModal()">Back to Property Map</a>
+  </div>`);
+}
+function payProcess(id){
+  document.getElementById("pay-stage").innerHTML=
+    `<h2>Processing Payment…</h2><p style="color:#6b7686">Please wait while we confirm your transaction.</p><div class="spin"></div>`;
+  setTimeout(()=>{
+    const r=BYID.get(id);
+    document.getElementById("pay-stage").innerHTML=
+     `<div class="seal pay-seal">RMC</div>
+      <h2>Payment Successful</h2>
+      <div class="ok-badge">✓ Transaction Approved</div>
+      <p>Your payment of <b>${INR(r.total_payable)}</b> for property <b>${r.property_id}</b> has been successfully processed.</p>
+      <p style="color:#6b7686;font-size:12.5px">A receipt has been emailed to ${r.email}.</p>
+      <button class="pay-btn pay-upi" onclick="markPaid(${id})">Return to Property Map</button>`;
+  },1800);
+}
+function markPaid(id){
+  // Reflect the payment in the live demo state.
+  const r=BYID.get(id);
+  if(r && r.tax_status!=="Paid"){
+    const sc=DATA.summary.status_counts;
+    sc[r.tax_status]=Math.max(0,(sc[r.tax_status]||0)-1);
+    sc["Paid"]=(sc["Paid"]||0)+1;
+    r.tax_status="Paid"; r.amount_due=0; r.paid_amount=r.total_payable;
+  }
+  const f=DATA.properties.features.find(x=>x.id===id);
+  if(f){ f.properties.tax_status="Paid"; f.properties.amount_due=0; f.properties.paid_amount=f.properties.total_payable; }
+  if(MAP.getSource("props")) MAP.getSource("props").setData(DATA.properties);
+  modalBg.classList.remove("open");
+  closeDetailPanel();
+  buildGlobals();
+  recompute();
+}
+
+/* Indian-numbering number-to-words for the demand-notice "amount in words"
+   line (Crore / Lakh / Thousand / Hundred). */
+function numberToWords(n){
+  n = Math.round(Number(n) || 0);
+  if(n === 0) return "Zero";
+  const ones = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine",
+    "Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen",
+    "Eighteen","Nineteen"];
+  const tens = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  const two = x => x < 20 ? ones[x] : (tens[Math.floor(x/10)] + (x%10 ? " " + ones[x%10] : ""));
+  const three = x => (x >= 100 ? ones[Math.floor(x/100)] + " Hundred" + (x%100 ? " " : "") : "") +
+                     (x % 100 ? two(x%100) : "");
+  let out = "";
+  const crore = Math.floor(n/10000000); n %= 10000000;
+  const lakh  = Math.floor(n/100000);   n %= 100000;
+  const thou  = Math.floor(n/1000);     n %= 1000;
+  if(crore) out += two(crore) + " Crore ";
+  if(lakh)  out += two(lakh)  + " Lakh ";
+  if(thou)  out += two(thou)  + " Thousand ";
+  if(n)     out += three(n);
+  return out.trim();
+}
+
+function showNotice(id){
+  const r = BYID.get(id);
+  // Demand rows: arrears live on the Property Tax head; every other head is
+  // current-only. Build three numeric columns so the total ties out cleanly.
+  const arrearsHead = Number(r.arrears) || 0;
+  const heads = Object.entries(r.bill_heads).filter(([k]) => k !== "Interest" && k !== "EIC Charge");
+  const demandRows = heads.map(([k, v]) => {
+    const ar  = (k === "Property Tax") ? arrearsHead : 0;
+    const cur = Number(v) || 0;
+    const tot = ar + cur;
+    return `<tr><td>${k}</td>
+      <td class="right">${ar.toFixed(2)}</td>
+      <td class="right">${cur.toFixed(2)}</td>
+      <td class="right">${tot.toFixed(2)}</td></tr>`;
+  }).join("");
+  const totalCurrent = heads.reduce((s, [, v]) => s + Number(v), 0);
+  const grandTotal   = (r.amount_due > 0 ? r.amount_due : r.total_payable) || 0;
+  const noticeNo     = `RMC/PT/${r.billing_year}/NOT/${String(id).padStart(5, "0")}`;
+
+  const evasionSection = (r.extra_floors > 0) ? `
+    <div class="rev-block warn">
+      <div class="rev-title">UN-DECLARED FLOOR — GIS DETECTION</div>
+      <p>The Department's 3D-GIS survey has flagged a discrepancy between the
+      floors declared on the tax record and the floors actually built on the
+      above property:</p>
+      <table>
+        <tr><th style="width:55%">Declared on tax record</th>
+            <td>${r.declared_floors} storey(s)</td></tr>
+        <tr><th>Actual built (GIS-verified)</th>
+            <td><b>${r.floors} storey(s)</b> — ${r.extra_floors} un-declared</td></tr>
+        <tr><th>Estimated additional tax + 18% penalty</th>
+            <td><b style="color:#b8341f">${INR(r.evasion_amount)}</b></td></tr>
+      </table>
+      <p>You are required to <b>regularise the additional floor(s) within 30 days</b>
+      of this notice by filing a revised self-assessment return at the
+      RMC Property Tax counter, failing which action will be initiated under
+      <b>Section 110 of the Karnataka Municipalities Act, 1964</b>, including
+      compounding charges and re-assessment of past dues.</p>
+    </div>` : '';
+
+  openModal(`<div class="doc rev-notice">
+
+    <header class="rev-letterhead">
+      <div class="rev-seal">RMC</div>
+      <div class="rev-org">
+        <h1>RAICHUR MUNICIPAL CORPORATION</h1>
+        <div class="rev-dept">Property Tax Department</div>
+        <div class="rev-addr">Station Road, Raichur — 584101, Karnataka</div>
+        <div class="rev-contact">☎ +91 8532-200000 &nbsp;·&nbsp; ✉ proptax@raichur.gov.in &nbsp;·&nbsp; portal.raichur.gov.in</div>
+      </div>
+    </header>
+
+    <div class="rev-meta">
+      <div><b>Notice No.</b>${noticeNo}</div>
+      <div><b>Date</b>${r.bill_date}</div>
+      <div><b>Statutory Ref.</b>K.M. Act, 1964 §109</div>
+      <div><b>Status</b><span style="color:${STATUS_COLOR[r.tax_status]};font-weight:700">${r.tax_status}</span></div>
+    </div>
+
+    <h2>DEMAND NOTICE FOR PROPERTY TAX</h2>
+    <h3>Financial Year ${r.billing_year}</h3>
+
+    <div class="rev-addr-block">
+      <div class="to">
+        <b>To,</b><br>
+        <b>${r.owner}</b><br>
+        ${r.address}<br>
+        ☎ ${r.phone} &nbsp;·&nbsp; ✉ ${r.email}
+      </div>
+    </div>
+
+    <p class="rev-subject">
+      <b>Sub:</b> Demand of outstanding Property Tax for Property ID
+      <b>${r.property_id}</b>${r.extra_floors > 0 ? ', and notice of un-declared floor area' : ''} —
+      Financial Year ${r.billing_year}.
+    </p>
+
+    <p>Sir / Madam,</p>
+
+    <p>You are hereby notified that, as per the records maintained by this Department
+    under Section 109 of the Karnataka Municipalities Act, 1964 and the Bye-laws
+    framed thereunder, an amount of
+    <b style="color:#b8341f">${INR(grandTotal)}</b> is outstanding against the
+    above-mentioned property for the Financial Year ${r.billing_year}. You are required
+    to remit the said sum to the credit of the Municipal Corporation on or
+    before the due date specified below.</p>
+
+    <div class="rev-block">
+      <div class="rev-title">A. PROPERTY PARTICULARS</div>
+      <table>
+        <tr><th style="width:38%">Property ID</th><td>${r.property_id}</td></tr>
+        <tr><th>Owner Name</th><td>${r.owner}</td></tr>
+        <tr><th>Property Address</th><td>${r.address}</td></tr>
+        <tr><th>Use Type</th><td>${r.usage}</td></tr>
+        <tr><th>Carpet Area</th><td>${r.length_m} m × ${r.breadth_m} m = ${r.carpet_area_m2} m²</td></tr>
+        <tr><th>Built-up Floors (GIS)</th><td>${r.floors} storey(s)</td></tr>
+        <tr><th>Year of Construction</th><td>${r.construction_year}</td></tr>
+      </table>
+    </div>
+
+    ${evasionSection}
+
+    <div class="rev-block">
+      <div class="rev-title">B. TAX DEMAND BREAKDOWN</div>
+      <table class="rev-demand">
+        <tr>
+          <th>Head of Account</th>
+          <th class="right">Arrears (₹)</th>
+          <th class="right">Current Demand (₹)</th>
+          <th class="right">Total Payable (₹)</th>
+        </tr>
+        ${demandRows}
+        <tr class="tot">
+          <td>TOTAL</td>
+          <td class="right">${arrearsHead.toFixed(2)}</td>
+          <td class="right">${totalCurrent.toFixed(2)}</td>
+          <td class="right">${grandTotal.toFixed(2)}</td>
+        </tr>
+      </table>
+      <div class="rev-amount-words">
+        Amount payable (in words): <b>Rupees ${numberToWords(grandTotal)} only.</b>
+      </div>
+    </div>
+
+    <div class="rev-block warn">
+      <div class="rev-title">C. DUE DATE &amp; CONSEQUENCES OF NON-PAYMENT</div>
+      <p><b>Due Date for Payment:</b>
+        <span style="color:#b8341f;font-weight:800">${r.due_date}</span></p>
+      <p>Failure to remit the above sum on or before the due date will attract:</p>
+      <ol>
+        <li>Simple interest at <b>18% per annum</b> from the due date on the unpaid balance.</li>
+        <li>Attachment and sale of movable / immovable property under <b>Section 145</b> of the Karnataka Municipalities Act, 1964.</li>
+        <li>Disconnection of municipal services (water supply, trade licence).</li>
+        <li>Initiation of revenue-recovery proceedings before the competent court.</li>
+      </ol>
+    </div>
+
+    <div class="rev-block">
+      <div class="rev-title">D. MODES OF PAYMENT</div>
+      <ul>
+        <li><b>Online portal:</b> portal.raichur.gov.in/proptax (use Notice No. as reference)</li>
+        <li><b>UPI:</b> rmc.proptax@gov</li>
+        <li><b>Net banking / Debit-Credit card:</b> via the official portal above</li>
+        <li><b>In person:</b> RMC Property Tax Counter, Station Road, Raichur — 10:30 AM to 5:00 PM on working days</li>
+      </ul>
+    </div>
+
+    <p>For clarifications or to dispute this demand, you may approach the
+    Property Tax Department within <b>15 days</b> of receipt of this notice at
+    <b>proptax@raichur.gov.in</b> or telephone <b>+91 8532-200000</b>.</p>
+
+    <div class="rev-sign">
+      <div class="rev-sign-left">
+        <p style="margin:0">Issued under my hand and seal on this <b>${r.bill_date}</b>.</p>
+      </div>
+      <div class="rev-sign-right">
+        <div class="rev-sd">Sd/-</div>
+        <b>Revenue Officer</b><br>
+        Property Tax Department<br>
+        Municipal Corporation
+      </div>
+    </div>
+
+    <div class="rev-footer">
+      This is a computer-generated demand notice and is valid without a physical
+      signature. Authenticity of this notice may be verified at
+      <b>portal.raichur.gov.in/verify</b> using Notice No. <b>${noticeNo}</b>.
+    </div>
+
+    <div class="notice-actions">
+      <button style="background:#1f6fe0" onclick="window.print()">Print / Save as PDF</button>
+      <button style="background:#21a345" onclick="showPay(${id})">Pay Now</button>
+    </div>
+  </div>`);
+}
+
+function applyFilter(){
+  if(MAP && MAP.getLayer("buildings")){
+    // Show ONLY buildings matching every active filter; hide the rest.
+    const conds=[];
+    if(FILTER)         conds.push(["==",["get","tax_status"], FILTER]);
+    if(CAT_FILTER)     conds.push(["==",["get","usage"],     CAT_FILTER]);
+    if(EVASION_FILTER) conds.push([">", ["get","extra_floors"], 0]);
+    const expr = conds.length===0 ? null
+               : conds.length===1 ? conds[0]
+               : ["all", ...conds];
+    MAP.setFilter("buildings", expr);
+  }
+  updateEvasionBanner();
+  recompute();
+}
+
+/* ---- NLP query bar (slum-POC style) ----
+   Parses a plain-English query into the same FILTER / CAT_FILTER / EVASION_FILTER
+   state the chip-band uses, then runs applyFilter(). Keyword router — no LLM
+   round-trip needed for these specific filter dimensions. */
+function parseNLP(q){
+  q = (q||"").toLowerCase().trim();
+  const out = { status:"", category:"", evasion:false };
+  if(!q) return out;
+  if(/\bunpaid\b|not\s*paid/.test(q))                       out.status = "Unpaid";
+  else if(/partial/.test(q))                                out.status = "Partially Paid";
+  else if(/(\bn\/?a\b|not\s*applicable)/.test(q))           out.status = "Not Applicable";
+  else if(/\bpaid\b/.test(q))                               out.status = "Paid";
+  if(/non[\s-]?residential|non[\s-]?res\b/.test(q))         out.category = "Non-Residential";
+  else if(/residential/.test(q))                            out.category = "Residential";
+  if(/commercial/.test(q))                                  out.category = "Commercial";
+  if(/(evasion|undeclared|undisclosed|extra\s*floor|hidden\s*floor|mismatch|floor\s*discrepancy|cheat|illegal|floor\s*tax)/.test(q))
+    out.evasion = true;
+  return out;
+}
+
+function runNLP(query){
+  const parsed = parseNLP(query);
+  FILTER         = parsed.status;
+  CAT_FILTER     = parsed.category;
+  EVASION_FILTER = parsed.evasion;
+  const input = document.getElementById("nlp-input");
+  if(input && input.value !== query) input.value = query;
+  applyFilter();
+}
+
+function updateEvasionBanner(){
+  const b = document.getElementById("nlp-banner");
+  if(!b) return;
+  if(EVASION_FILTER && DATA && DATA.summary){
+    const cnt = DATA.summary.evasion_properties || 0;
+    const amt = DATA.summary.evasion_amount || 0;
+    b.querySelector(".msg").innerHTML =
+      `⚠ <b>${cnt.toLocaleString("en-IN")}</b> properties detected with under-declared floors. ` +
+      `Estimated unrecovered tax: <b>${INR(amt)}</b>. Click any flagged building for details.`;
+    b.classList.add("show");
+  } else {
+    b.classList.remove("show");
+  }
+}
+
+/* ---- Search ---- */
+let sT;
+document.getElementById("search").addEventListener("input",e=>{
+  SEARCH=e.target.value.trim();
+  clearTimeout(sT); sT=setTimeout(()=>renderList(allRecs()),150);
+});
+
+/* ---- NLP input + example chips ---- */
+document.getElementById("nlp-ask").onclick = ()=>{
+  runNLP(document.getElementById("nlp-input").value);
+};
+document.getElementById("nlp-input").addEventListener("keydown", e=>{
+  if(e.key === "Enter") runNLP(e.target.value);
+});
+document.querySelectorAll(".ex-chip").forEach(c=>{
+  c.onclick = ()=>runNLP(c.dataset.q || c.textContent.trim());
+});
+document.getElementById("nlp-banner-close").onclick = ()=>{
+  EVASION_FILTER = false;
+  document.getElementById("nlp-input").value = "";
+  applyFilter();
+};
+
+/* Refresh button — re-boots the bundled dataset and bumps the timestamp.
+   Spins the icon during the refresh for visual feedback. */
+const btnRefresh = document.getElementById("btn-refresh");
+if(btnRefresh){
+  btnRefresh.onclick = ()=>{
+    const svg = btnRefresh.querySelector("svg");
+    if(svg){
+      svg.style.transition = "transform .8s ease";
+      svg.style.transform  = "rotate(360deg)";
+      setTimeout(()=>{ svg.style.transition="none"; svg.style.transform="rotate(0)"; },820);
+    }
+    boot("dayanada");
+  };
+}
+
+/* Notifications button — placeholder: just clears the badge for now. */
+const btnNotif = document.getElementById("btn-notifications");
+if(btnNotif){
+  btnNotif.onclick = ()=>{
+    const b = document.getElementById("notif-badge");
+    if(b) b.style.display = "none";
+  };
+}
+
+// Tick the "Updated" stamp every minute so it stays current.
+setInterval(refreshUpdatedStamp, 60000);
+
+// Only boot the dashboard for an authenticated collector; otherwise the
+// guard above has already redirected to /login.
+if(AUTH){ applyBrandLabel(); boot("dayanada"); }
+</script>
+</body>
+</html>

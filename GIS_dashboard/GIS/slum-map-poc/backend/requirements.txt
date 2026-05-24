@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+requests
+python-multipart
+beautifulsoup4
+lxml
+slowapi
+psycopg[binary]>=3.2
+shapely>=2.0
